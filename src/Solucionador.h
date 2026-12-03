@@ -4,20 +4,30 @@
 #include "Tablero.h"
 #include <vector>
 
-// Implementa el algoritmo A* con la heuristica de distancia Manhattan.
+// Implementa el algoritmo A* con la distancia Manhattan.
 class Solucionador {
 public:
-    // Busca un camino desde 'inicio' hasta 'meta' sin pasar de 'alturaMaxima' movimientos.
-    // Devuelve la lista de tableros (incluye inicio). Si no llega a la meta dentro de la
-    // altura permitida, devuelve el camino al nodo mas cercano a la meta.
-    // Devuelve un vector vacio si la meta no es alcanzable.
-    std::vector<Tablero> buscarCamino(const Tablero& inicio, const Tablero& meta,
-                                      int alturaMaxima) const;
 
-    // Sugiere la siguiente jugada: devuelve en (fila, columna) la pieza que conviene mover.
-    // Devuelve false si no hay jugada que sugerir.
-    bool sugerirMovimiento(const Tablero& actual, const Tablero& meta,
-                           int alturaMaxima, int& fila, int& columna) const;
+    // Busca un camino desde el inicio hasta la meta.
+    // Limita la profundidad mediante alturaMaxima.
+    // Si no alcanza la meta, devuelve el camino al nodo mas cercano.
+    // Devuelve un vector vacio si la meta no es alcanzable.
+    std::vector<Tablero> buscarCamino(
+        const Tablero& inicio,
+        const Tablero& meta,
+        int alturaMaxima
+    ) const;
+
+    // Sugiere la siguiente jugada mediante A*.
+    // Devuelve por referencia la fila y columna de la pieza.
+    // Devuelve false si no existe una jugada que sugerir.
+    bool sugerirMovimiento(
+        const Tablero& actual,
+        const Tablero& meta,
+        int alturaMaxima,
+        int& fila,
+        int& columna
+    ) const;
 };
 
 #endif

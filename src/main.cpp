@@ -10,6 +10,7 @@
 #include <ctime>
 #include <cmath>
 
+// Constantes globales de presentacion: dimensiones fijas compartidas por las funciones de dibujo.
 const int ANCHO = 900;
 const int ALTO = 720;
 
@@ -17,6 +18,7 @@ const int TAM_CASILLA = 115;
 const int INICIO_X = 165;
 const int INICIO_Y = 175;
 
+// Paleta constante de colores de la interfaz; no almacena estado mutable.
 const Color FONDO = {5, 10, 5, 255};
 const Color PANEL = {0, 25, 8, 255};
 const Color VERDE = {0, 255, 65, 255};
@@ -24,6 +26,7 @@ const Color VERDE_OSCURO = {0, 143, 17, 255};
 const Color TEXTO = {180, 255, 190, 255};
 const Color CASILLA = {0, 45, 12, 255};
 
+// Estados de navegacion de la interfaz.
 enum Pantalla {
     MENU,
     INSTRUCCIONES,
@@ -33,6 +36,7 @@ enum Pantalla {
     CONFIGURAR_MANUAL, RANKING
 };
 
+// Dibuja un boton, resalta el cursor y detecta el clic izquierdo.
 bool dibujarBoton(const char* texto, Rectangle rectangulo) {
     Vector2 mouse = GetMousePosition();
 
@@ -65,11 +69,13 @@ bool dibujarBoton(const char* texto, Rectangle rectangulo) {
     return encima && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
 
+// Dibuja el titulo y subtitulo del juego.
 void dibujarTitulo() {
     DrawText("PUZZLE 8", 165, 45, 48, VERDE);
     DrawText("MATRIX EDITION", 170, 100, 20, TEXTO);
 }
 
+// Presenta las opciones de navegacion del menu principal.
 void dibujarMenu() {
     dibujarTitulo();
 
@@ -85,6 +91,7 @@ void dibujarMenu() {
     DrawText("PUZZLE 8 - PROYECTO C++", 330, 665, 14, TEXTO);
 }
 
+// Muestra las reglas y controles basicos al jugador.
 void dibujarInstrucciones() {
     dibujarTitulo();
 
@@ -113,6 +120,7 @@ void dibujarInstrucciones() {
     dibujarBoton("VOLVER AL MENU", {300, 555, 300, 55});
 }
 
+// Dibuja el tablero manual y resalta la pista cuando esta activa.
 void dibujarTablero(const Nivel& nivel) {
     const Tablero& tablero = nivel.obtenerTablero();
 
@@ -178,6 +186,7 @@ void dibujarTablero(const Nivel& nivel) {
     }
 }
 
+// Representa un estado del tablero durante el recorrido de A*.
 void dibujarTableroEstado(const Tablero& tablero) {
     for (int fila = 0; fila < 3; fila++) {
         for (int columna = 0; columna < 3; columna++) {
@@ -235,6 +244,7 @@ bool configuracionValida(const std::array<int, 9>& valores) {
     return true;
 }
 
+// Presenta los tableros inicial y meta, los controles de edicion y los avisos.
 void dibujarConfiguracionInteligente(const std::array<int, 9>& inicio,
                                      const std::array<int, 9>& meta,
                                      bool editarInicio, const std::string& mensaje) {
@@ -257,6 +267,7 @@ void dibujarConfiguracionInteligente(const std::array<int, 9>& inicio,
     if (!mensaje.empty()) DrawText(mensaje.c_str(), 120, 655, 17, VERDE);
 }
 
+// Muestra el estado correspondiente al paso seleccionado y los controles del recorrido.
 void dibujarModoInteligente(const std::vector<Tablero>& solucion,
                             size_t paso) {
     dibujarTitulo();
@@ -290,6 +301,7 @@ void dibujarModoInteligente(const std::vector<Tablero>& solucion,
     DrawText("para recorrer la solucion.", 175, 578, 18, TEXTO);
 }
 
+// Dibuja la partida manual, los controles y el aviso de victoria.
 void dibujarJuego(const Nivel& nivel) {
     dibujarTitulo();
     dibujarTablero(nivel);
@@ -371,11 +383,13 @@ void dibujarJuego(const Nivel& nivel) {
     );
 }
 
+// Inicializa los recursos, procesa entradas y dibuja la pantalla activa hasta salir.
 int main() {
     InitWindow(ANCHO, ALTO, "PUZZLE 8 - MATRIX EDITION");
     SetTargetFPS(60);
     SetExitKey(KEY_NULL);
     std::srand(static_cast<unsigned>(std::time(nullptr)));
+    // Genera un tono breve en memoria para los movimientos validos.
     InitAudioDevice();
     short muestras[2205];
     for(int i=0;i<2205;i++) muestras[i]=static_cast<short>(6000*std::sin(6.2831853*660*i/22050)*(1.0-i/2205.0));
@@ -383,6 +397,7 @@ int main() {
     Sound sonido{};
     bool audio=IsAudioDeviceReady();
     if(audio) sonido=LoadSoundFromWave(onda);
+    // Seleccion polimorfica de reglas y estado local de puntuaciones.
     Facil facil; Dificil dificil; const Reglas* reglas=&facil;
     Ranking ranking; std::string alias; int pistas=0; bool guardado=false;
     std::string aviso; size_t pagina=0;
@@ -506,6 +521,7 @@ int main() {
         }
 
         if (anterior == MENU && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mouse,{300,510,300,50})) break;
+        // Captura un alias valido y permite seleccionar la dificultad.
         if (anterior == CONFIGURAR_MANUAL) {
             int c; while((c=GetCharPressed())!=0) if(alias.size()<16 && ((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_')) alias+=char(c);
             if(IsKeyPressed(KEY_BACKSPACE)&&!alias.empty()) alias.pop_back();
@@ -517,10 +533,12 @@ int main() {
                 if(CheckCollisionPointRec(mouse,{300,570,300,55})) pantalla=MENU;
             }
         }
+        // Registra una sola puntuacion por victoria.
         if(anterior==JUEGO && nivel.estaResuelto() && !guardado) {
             int puntos=reglas->puntos(nivel.obtenerMovimientos(),pistas);
             guardado=true; aviso=ranking.guardar(alias,puntos)?"Puntos ganados: "+std::to_string(puntos):"Error al guardar puntuacion";
         }
+        // Controla la navegacion por paginas del ranking.
         if(anterior==RANKING) {
             if(IsKeyPressed(KEY_ESCAPE)) pantalla=MENU;
             if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
@@ -590,6 +608,7 @@ int main() {
             }
         }
 
+        // Dibuja la pantalla activa despues de procesar las entradas.
         BeginDrawing();
         ClearBackground(FONDO);
 
@@ -631,6 +650,7 @@ int main() {
         EndDrawing();
     }
 
+    // Libera los recursos de audio antes de cerrar la ventana.
     if(audio) { UnloadSound(sonido); CloseAudioDevice(); }
     CloseWindow();
     return 0;
