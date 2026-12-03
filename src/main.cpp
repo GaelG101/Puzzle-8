@@ -2,6 +2,7 @@
 #include "raylib.h"
 #include "Nivel.h"
 #include <string>
+#include <vector>
 
 const int ANCHO = 900;
 const int ALTO = 720;
@@ -20,7 +21,8 @@ const Color CASILLA = {0, 45, 12, 255};
 enum Pantalla {
     MENU,
     INSTRUCCIONES,
-    JUEGO
+    JUEGO,
+    MODO_INTELIGENTE
 };
 
 bool dibujarBoton(const char* texto, Rectangle rectangulo) {
@@ -65,17 +67,10 @@ void dibujarMenu() {
 
     DrawText("SYSTEM READY", 350, 175, 20, VERDE_OSCURO);
 
-    if (dibujarBoton("JUGAR", {300, 250, 300, 60})) {
-        // La pantalla se cambia en main
-    }
-
-    if (dibujarBoton("INSTRUCCIONES", {300, 340, 300, 60})) {
-        // La pantalla se cambia en main
-    }
-
-    if (dibujarBoton("SALIR", {300, 430, 300, 60})) {
-        // La pantalla se cambia en main
-    }
+    dibujarBoton("MODO MANUAL", {300, 220, 300, 55});
+    dibujarBoton("MODO INTELIGENTE", {300, 295, 300, 55});
+    dibujarBoton("INSTRUCCIONES", {300, 370, 300, 55});
+    dibujarBoton("SALIR", {300, 445, 300, 55});
 
     DrawText("WELCOME TO THE MATRIX", 300, 570, 20, VERDE);
     DrawText("PUZZLE 8 - PROYECTO C++", 330, 665, 14, TEXTO);
@@ -174,6 +169,62 @@ void dibujarTablero(const Nivel& nivel) {
     }
 }
 
+void dibujarTableroEstado(const Tablero& tablero) {
+    for (int fila = 0; fila < 3; fila++) {
+        for (int columna = 0; columna < 3; columna++) {
+            int x = INICIO_X + columna * TAM_CASILLA;
+            int y = INICIO_Y + fila * TAM_CASILLA;
+            Rectangle rect = {(float)x, (float)y,
+                              (float)TAM_CASILLA - 8,
+                              (float)TAM_CASILLA - 8};
+            int valor = tablero.obtenerValor(fila, columna);
+            DrawRectangleRounded(rect, 0.15f, 10,
+                                 valor == 0 ? FONDO : CASILLA);
+            DrawRectangleRoundedLines(rect, 0.15f, 10, VERDE);
+            if (valor != 0) {
+                std::string numero = std::to_string(valor);
+                int anchoTexto = MeasureText(numero.c_str(), 42);
+                DrawText(numero.c_str(),
+                         x + (TAM_CASILLA - 8 - anchoTexto) / 2,
+                         y + 27, 42, TEXTO);
+            }
+        }
+    }
+}
+
+void dibujarModoInteligente(const std::vector<Tablero>& solucion,
+                            size_t paso) {
+    dibujarTitulo();
+    DrawText("MODO INTELIGENTE - SOLUCION A*", 165, 135, 22, VERDE);
+
+    if (solucion.empty()) {
+        DrawText("No se encontro una solucion para este tablero.",
+                 165, 250, 20, TEXTO);
+        return;
+    }
+
+    dibujarTableroEstado(solucion[paso]);
+
+    DrawRectangleRounded({570, 155, 270, 400}, 0.08f, 10, PANEL);
+    DrawRectangleRoundedLines({570, 155, 270, 400}, 0.08f, 10, VERDE);
+    DrawText("RECORRIDO A*", 610, 180, 23, VERDE);
+
+    std::string textoPaso = "Paso: " + std::to_string(paso) +
+                            " / " + std::to_string(solucion.size() - 1);
+    DrawText(textoPaso.c_str(), 600, 235, 20, TEXTO);
+
+    if (paso == solucion.size() - 1) {
+        DrawText("META ALCANZADA", 600, 285, 18, VERDE);
+    }
+
+    dibujarBoton("ANTERIOR", {590, 350, 230, 48});
+    dibujarBoton("SIGUIENTE", {590, 415, 230, 48});
+    dibujarBoton("MENU", {590, 495, 230, 45});
+
+    DrawText("Usa las flechas o los botones", 175, 550, 18, TEXTO);
+    DrawText("para recorrer la solucion.", 175, 578, 18, TEXTO);
+}
+
 void dibujarJuego(const Nivel& nivel) {
     dibujarTitulo();
     dibujarTablero(nivel);
@@ -260,6 +311,9 @@ int main() {
     SetTargetFPS(60);
 
     Nivel nivel;
+    Solucionador solucionador;
+    std::vector<Tablero> solucionInteligente;
+    size_t pasoInteligente = 0;
     Pantalla pantalla = MENU;
 
     while (!WindowShouldClose()) {
@@ -269,6 +323,14 @@ int main() {
         if (pantalla == MENU && IsKeyPressed(KEY_ENTER)) {
             nivel.nuevaPartida(30);
             pantalla = JUEGO;
+        }
+
+        if (pantalla == MODO_INTELIGENTE) {
+            if (IsKeyPressed(KEY_RIGHT) && pasoInteligente + 1 < solucionInteligente.size())
+                pasoInteligente++;
+            if (IsKeyPressed(KEY_LEFT) && pasoInteligente > 0)
+                pasoInteligente--;
+            if (IsKeyPressed(KEY_ESCAPE)) pantalla = MENU;
         }
 
         if (pantalla == INSTRUCCIONES && IsKeyPressed(KEY_ESCAPE)) {
@@ -331,19 +393,41 @@ int main() {
         if (pantalla == MENU &&
             IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
 
-            if (CheckCollisionPointRec(mouse, {300, 250, 300, 60})) {
+            if (CheckCollisionPointRec(mouse, {300, 220, 300, 55})) {
                 nivel.nuevaPartida(30);
                 pantalla = JUEGO;
             }
 
-            if (CheckCollisionPointRec(mouse, {300, 340, 300, 60})) {
+            if (CheckCollisionPointRec(mouse, {300, 295, 300, 55})) {
+                nivel.nuevaPartida(12);
+                Tablero meta = Tablero::metaPorDefecto();
+                solucionInteligente = solucionador.buscarCamino(
+                    nivel.obtenerTablero(), meta, 40
+                );
+                pasoInteligente = 0;
+                pantalla = MODO_INTELIGENTE;
+            }
+
+            if (CheckCollisionPointRec(mouse, {300, 370, 300, 55})) {
                 pantalla = INSTRUCCIONES;
             }
 
-            if (CheckCollisionPointRec(mouse, {300, 430, 300, 60})) {
+            if (CheckCollisionPointRec(mouse, {300, 445, 300, 55})) {
                 CloseWindow();
                 return 0;
             }
+        }
+
+        // Controles para recorrer la solucion del modo inteligente.
+        if (pantalla == MODO_INTELIGENTE &&
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (CheckCollisionPointRec(mouse, {590, 350, 230, 48}) && pasoInteligente > 0)
+                pasoInteligente--;
+            if (CheckCollisionPointRec(mouse, {590, 415, 230, 48}) &&
+                pasoInteligente + 1 < solucionInteligente.size())
+                pasoInteligente++;
+            if (CheckCollisionPointRec(mouse, {590, 495, 230, 45}))
+                pantalla = MENU;
         }
 
         // Boton de volver desde instrucciones
@@ -366,6 +450,9 @@ int main() {
         }
         else if (pantalla == JUEGO) {
             dibujarJuego(nivel);
+        }
+        else if (pantalla == MODO_INTELIGENTE) {
+            dibujarModoInteligente(solucionInteligente, pasoInteligente);
         }
 
         EndDrawing();
