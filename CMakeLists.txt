@@ -7,16 +7,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(raylib REQUIRED)
 
+find_library(RAYLIB_LIB NAMES raylib REQUIRED)
+find_path(RAYLIB_INCLUDE_DIR NAMES raylib.h REQUIRED)
+
 file(GLOB SRC src/*.cpp)
 
 add_executable(puzzle8 ${SRC})
 
-if(TARGET raylib)
-    target_link_libraries(puzzle8 PRIVATE raylib)
-else()
-    find_library(RAYLIB_LIB NAMES raylib REQUIRED)
-    target_link_libraries(puzzle8 PRIVATE ${RAYLIB_LIB})
-endif()
+target_include_directories(puzzle8 PRIVATE ${RAYLIB_INCLUDE_DIR})
+target_link_libraries(puzzle8 PRIVATE ${RAYLIB_LIB})
 
 if(APPLE)
     target_link_libraries(puzzle8 PRIVATE
