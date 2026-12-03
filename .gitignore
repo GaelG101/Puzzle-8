@@ -1,5 +1,4 @@
 build/
 prueba
-prueba_logica
-puntuaciones.txt
 .DS_Store
+.vscode/
