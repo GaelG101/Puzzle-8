@@ -1,0 +1,77 @@
+name: Compilar Puzzle-8
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            arch: x64
+            package: Puzzle8-Windows
+          - os: macos-15
+            arch: arm64
+            package: Puzzle8-macOS-AppleSilicon
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar Raylib
+        run: git clone --depth 1 --branch 5.5 https://github.com/raysan5/raylib.git raylib-dependency
+      - name: Compilar Raylib estatico (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S raylib-dependency -B raylib-build -A x64 -DBUILD_SHARED_LIBS=OFF -DBUILD_EXAMPLES=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
+          cmake --build raylib-build --config Release
+          cmake --install raylib-build --config Release --prefix "${{ github.workspace }}/raylib-install"
+      - name: Compilar juego (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="${{ github.workspace }}/raylib-install" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_POLICY_DEFAULT_CMP0091=NEW
+          cmake --build build --config Release
+          New-Item -ItemType Directory -Force package
+          Copy-Item build/Release/puzzle8.exe package/
+          Copy-Item MANUAL.md package/
+      - name: Compilar Raylib y juego (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cmake -S raylib-dependency -B raylib-build -DBUILD_SHARED_LIBS=OFF -DBUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}
+          cmake --build raylib-build --parallel 3
+          cmake --install raylib-build --prefix "$PWD/raylib-install"
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="$PWD/raylib-install" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}
+          cmake --build build --parallel 3
+          mkdir -p package
+          cp build/puzzle8 package/
+          cp MANUAL.md package/
+          codesign --force --sign - package/puzzle8
+          printf '#!/bin/bash\ncd "$(dirname "$0")"\nexec ./puzzle8\n' > package/Jugar.command
+          chmod +x package/Jugar.command
+      - name: Empaquetar Windows
+        if: runner.os == 'Windows'
+        run: Compress-Archive -Path package/* -DestinationPath "${{ matrix.package }}.zip"
+      - name: Empaquetar macOS
+        if: runner.os == 'macOS'
+        run: ditto -c -k package "${{ matrix.package }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.package }}
+          path: ${{ matrix.package }}.zip
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publicar ZIPs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" packages/*.zip --repo "$GITHUB_REPOSITORY" --title "Puzzle-8 $GITHUB_REF_NAME" --generate-notes
