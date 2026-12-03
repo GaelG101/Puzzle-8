@@ -160,7 +160,8 @@ g++ -std=c++17 tests/prueba_solucionador.cpp src/Tablero.cpp src/Solucionador.cp
 
 ## Autores
 
-Proyecto académico desarrollado en C++.
+-Gael Cristopher Gomez Ramirez
+-Jose Manuel Castillo Villalobos 
 
 ## Repositorio
 
