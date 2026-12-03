@@ -1,3 +1,4 @@
+
 #include "raylib.h"
 #include "Nivel.h"
 #include <string>
@@ -9,43 +10,103 @@ const int TAM_CASILLA = 115;
 const int INICIO_X = 165;
 const int INICIO_Y = 175;
 
-const Color FONDO = {15, 12, 35, 255};
-const Color PANEL = {29, 23, 58, 255};
-const Color NEON_AZUL = {0, 220, 255, 255};
-const Color NEON_ROSA = {255, 50, 160, 255};
-const Color NEON_VERDE = {60, 255, 150, 255};
-const Color TEXTO = {240, 240, 255, 255};
-const Color CASILLA = {48, 39, 85, 255};
+const Color FONDO = {5, 10, 5, 255};
+const Color PANEL = {0, 25, 8, 255};
+const Color VERDE = {0, 255, 65, 255};
+const Color VERDE_OSCURO = {0, 143, 17, 255};
+const Color TEXTO = {180, 255, 190, 255};
+const Color CASILLA = {0, 45, 12, 255};
 
-bool dibujarBoton(const char* texto, Rectangle rectangulo, Color color) {
+enum Pantalla {
+    MENU,
+    INSTRUCCIONES,
+    JUEGO
+};
+
+bool dibujarBoton(const char* texto, Rectangle rectangulo) {
     Vector2 mouse = GetMousePosition();
+
     bool encima = CheckCollisionPointRec(mouse, rectangulo);
 
     DrawRectangleRounded(
         rectangulo,
         0.2f,
         12,
-        encima ? color : PANEL
+        encima ? VERDE_OSCURO : PANEL
     );
 
     DrawRectangleRoundedLines(
         rectangulo,
         0.2f,
         12,
-        color
+        VERDE
     );
 
-    int anchoTexto = MeasureText(texto, 20);
+    int anchoTexto = MeasureText(texto, 22);
 
     DrawText(
         texto,
         rectangulo.x + (rectangulo.width - anchoTexto) / 2,
-        rectangulo.y + 15,
-        20,
+        rectangulo.y + 16,
+        22,
         TEXTO
     );
 
     return encima && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+
+void dibujarTitulo() {
+    DrawText("PUZZLE 8", 165, 45, 48, VERDE);
+    DrawText("MATRIX EDITION", 170, 100, 20, TEXTO);
+}
+
+void dibujarMenu() {
+    dibujarTitulo();
+
+    DrawText("SYSTEM READY", 350, 175, 20, VERDE_OSCURO);
+
+    if (dibujarBoton("JUGAR", {300, 250, 300, 60})) {
+        // La pantalla se cambia en main
+    }
+
+    if (dibujarBoton("INSTRUCCIONES", {300, 340, 300, 60})) {
+        // La pantalla se cambia en main
+    }
+
+    if (dibujarBoton("SALIR", {300, 430, 300, 60})) {
+        // La pantalla se cambia en main
+    }
+
+    DrawText("WELCOME TO THE MATRIX", 300, 570, 20, VERDE);
+    DrawText("PUZZLE 8 - PROYECTO C++", 330, 665, 14, TEXTO);
+}
+
+void dibujarInstrucciones() {
+    dibujarTitulo();
+
+    DrawRectangleRounded(
+        {150, 175, 600, 350},
+        0.05f,
+        10,
+        PANEL
+    );
+
+    DrawRectangleRoundedLines(
+        {150, 175, 600, 350},
+        0.05f,
+        10,
+        VERDE
+    );
+
+    DrawText("INSTRUCCIONES", 320, 205, 28, VERDE);
+
+    DrawText("1. Ordena los numeros del 1 al 8.", 200, 275, 20, TEXTO);
+    DrawText("2. Usa el mouse para mover las piezas.", 200, 325, 20, TEXTO);
+    DrawText("3. Presiona H para obtener una pista.", 200, 375, 20, TEXTO);
+    DrawText("4. Presiona R para reiniciar la partida.", 200, 425, 20, TEXTO);
+    DrawText("5. Completa el tablero para ganar.", 200, 475, 20, TEXTO);
+
+    dibujarBoton("VOLVER AL MENU", {300, 555, 300, 55});
 }
 
 void dibujarTablero(const Nivel& nivel) {
@@ -69,24 +130,18 @@ void dibujarTablero(const Nivel& nivel) {
 
             bool encima = CheckCollisionPointRec(mouse, rect);
 
-            Color color = CASILLA;
-            Color borde = NEON_AZUL;
-
-            if (valor == 0) {
-                color = FONDO;
-                borde = PANEL;
-            }
+            Color color = valor == 0 ? FONDO : CASILLA;
+            Color borde = valor == 0 ? PANEL : VERDE;
 
             if (nivel.tienePista() &&
                 fila == nivel.obtenerPistaFila() &&
                 columna == nivel.obtenerPistaColumna()) {
-                borde = NEON_VERDE;
-                color = {25, 75, 65, 255};
+                borde = VERDE_OSCURO;
+                color = {0, 75, 20, 255};
             }
 
             if (encima && valor != 0) {
-                color = {75, 55, 115, 255};
-                borde = NEON_ROSA;
+                color = VERDE_OSCURO;
             }
 
             DrawRectangleRounded(
@@ -119,155 +174,203 @@ void dibujarTablero(const Nivel& nivel) {
     }
 }
 
+void dibujarJuego(const Nivel& nivel) {
+    dibujarTitulo();
+    dibujarTablero(nivel);
+
+    DrawRectangleRounded(
+        {570, 155, 270, 400},
+        0.08f,
+        10,
+        PANEL
+    );
+
+    DrawRectangleRoundedLines(
+        {570, 155, 270, 400},
+        0.08f,
+        10,
+        VERDE
+    );
+
+    DrawText("CONTROLES", 610, 180, 24, VERDE);
+
+    DrawText("Movimientos:", 600, 390, 20, TEXTO);
+
+    std::string movimientos =
+        std::to_string(nivel.obtenerMovimientos());
+
+    DrawText(
+        movimientos.c_str(),
+        755,
+        390,
+        24,
+        VERDE
+    );
+
+    DrawText("R - Reiniciar", 600, 440, 18, TEXTO);
+    DrawText("H - Pedir pista", 600, 470, 18, TEXTO);
+
+    if (dibujarBoton("NUEVA PARTIDA", {590, 230, 230, 55})) {
+        // La partida se reinicia en main
+    }
+
+    if (dibujarBoton("PISTA", {590, 305, 230, 55})) {
+        // La pista se solicita en main
+    }
+
+    if (dibujarBoton("MENU", {590, 495, 230, 45})) {
+        // Se regresa al menú en main
+    }
+
+    if (nivel.estaResuelto()) {
+        DrawRectangleRounded(
+            {165, 535, 345, 55},
+            0.2f,
+            10,
+            PANEL
+        );
+
+        DrawRectangleRoundedLines(
+            {165, 535, 345, 55},
+            0.2f,
+            10,
+            VERDE
+        );
+
+        DrawText(
+            "¡FELICIDADES! GANASTE",
+            185,
+            553,
+            20,
+            VERDE
+        );
+    }
+
+    DrawText(
+        "ORDENA LOS NUMEROS DEL 1 AL 8",
+        230,
+        650,
+        20,
+        TEXTO
+    );
+}
+
 int main() {
-    InitWindow(ANCHO, ALTO, "PUZZLE 8 - ARCADE");
+    InitWindow(ANCHO, ALTO, "PUZZLE 8 - MATRIX EDITION");
     SetTargetFPS(60);
 
     Nivel nivel;
-    nivel.nuevaPartida(30);
+    Pantalla pantalla = MENU;
 
     while (!WindowShouldClose()) {
         Vector2 mouse = GetMousePosition();
 
-        // Reiniciar partida
-        if (IsKeyPressed(KEY_R)) {
+        // Controles del teclado
+        if (pantalla == MENU && IsKeyPressed(KEY_ENTER)) {
             nivel.nuevaPartida(30);
+            pantalla = JUEGO;
         }
 
-        // Solicitar pista
-        if (IsKeyPressed(KEY_H)) {
-            nivel.obtenerPista();
+        if (pantalla == INSTRUCCIONES && IsKeyPressed(KEY_ESCAPE)) {
+            pantalla = MENU;
         }
 
-        // Botones
-        if (dibujarBoton(
-            "NUEVA PARTIDA",
-            {590, 220, 230, 55},
-            NEON_AZUL
-        )) {
-            nivel.nuevaPartida(30);
-        }
+        if (pantalla == JUEGO) {
+            if (IsKeyPressed(KEY_R)) {
+                nivel.nuevaPartida(30);
+            }
 
-        if (dibujarBoton(
-            "PISTA",
-            {590, 295, 230, 55},
-            NEON_VERDE
-        )) {
-            nivel.obtenerPista();
-        }
+            if (IsKeyPressed(KEY_H)) {
+                nivel.obtenerPista();
+            }
 
-        // Movimiento con el mouse
-        if (!nivel.estaResuelto() &&
-            IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            if (IsKeyPressed(KEY_ESCAPE)) {
+                pantalla = MENU;
+            }
 
-            for (int fila = 0; fila < 3; fila++) {
-                for (int columna = 0; columna < 3; columna++) {
-                    int x = INICIO_X + columna * TAM_CASILLA;
-                    int y = INICIO_Y + fila * TAM_CASILLA;
+            // Movimiento de piezas con el mouse
+            if (!nivel.estaResuelto() &&
+                IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
 
-                    Rectangle rect = {
-                        (float)x,
-                        (float)y,
-                        (float)TAM_CASILLA - 8,
-                        (float)TAM_CASILLA - 8
-                    };
+                for (int fila = 0; fila < 3; fila++) {
+                    for (int columna = 0; columna < 3; columna++) {
+                        int x = INICIO_X + columna * TAM_CASILLA;
+                        int y = INICIO_Y + fila * TAM_CASILLA;
 
-                    if (CheckCollisionPointRec(mouse, rect)) {
-                        nivel.moverPieza(fila, columna);
+                        Rectangle rect = {
+                            (float)x,
+                            (float)y,
+                            (float)TAM_CASILLA - 8,
+                            (float)TAM_CASILLA - 8
+                        };
+
+                        if (CheckCollisionPointRec(mouse, rect)) {
+                            nivel.moverPieza(fila, columna);
+                        }
                     }
                 }
+            }
+
+            // Botones de la pantalla de juego
+            if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                if (CheckCollisionPointRec(mouse, {590, 230, 230, 55})) {
+                    nivel.nuevaPartida(30);
+                }
+
+                if (CheckCollisionPointRec(mouse, {590, 305, 230, 55})) {
+                    nivel.obtenerPista();
+                }
+
+                if (CheckCollisionPointRec(mouse, {590, 495, 230, 45})) {
+                    pantalla = MENU;
+                }
+            }
+        }
+
+        // Botones del menú
+        if (pantalla == MENU &&
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+
+            if (CheckCollisionPointRec(mouse, {300, 250, 300, 60})) {
+                nivel.nuevaPartida(30);
+                pantalla = JUEGO;
+            }
+
+            if (CheckCollisionPointRec(mouse, {300, 340, 300, 60})) {
+                pantalla = INSTRUCCIONES;
+            }
+
+            if (CheckCollisionPointRec(mouse, {300, 430, 300, 60})) {
+                CloseWindow();
+                return 0;
+            }
+        }
+
+        // Boton de volver desde instrucciones
+        if (pantalla == INSTRUCCIONES &&
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+
+            if (CheckCollisionPointRec(mouse, {300, 555, 300, 55})) {
+                pantalla = MENU;
             }
         }
 
         BeginDrawing();
         ClearBackground(FONDO);
 
-        // Titulo
-        DrawText("PUZZLE 8", 165, 45, 48, NEON_AZUL);
-        DrawText("ARCADE EDITION", 170, 100, 20, NEON_ROSA);
-
-        // Tablero
-        dibujarTablero(nivel);
-
-        // Panel lateral
-        DrawRectangleRounded(
-            {570, 155, 270, 400},
-            0.08f,
-            10,
-            PANEL
-        );
-
-        DrawRectangleRoundedLines(
-            {570, 155, 270, 400},
-            0.08f,
-            10,
-            NEON_AZUL
-        );
-
-        DrawText("CONTROLES", 610, 180, 24, NEON_ROSA);
-
-        DrawText("Movimientos:", 600, 390, 20, TEXTO);
-
-        std::string movimientos =
-            std::to_string(nivel.obtenerMovimientos());
-
-        DrawText(
-            movimientos.c_str(),
-            755,
-            390,
-            24,
-            NEON_AZUL
-        );
-
-        DrawText("R - Reiniciar", 600, 440, 18, TEXTO);
-        DrawText("H - Pedir pista", 600, 470, 18, TEXTO);
-
-        // Mensaje de victoria
-        if (nivel.estaResuelto()) {
-            DrawRectangleRounded(
-                {165, 535, 345, 55},
-                0.2f,
-                10,
-                {20, 75, 55, 255}
-            );
-
-            DrawRectangleRoundedLines(
-                {165, 535, 345, 55},
-                0.2f,
-                10,
-                NEON_VERDE
-            );
-
-            DrawText(
-                "¡FELICIDADES! GANASTE",
-                185,
-                553,
-                20,
-                NEON_VERDE
-            );
+        if (pantalla == MENU) {
+            dibujarMenu();
         }
-
-        // Pie de pantalla
-        DrawText(
-            "ORDENA LOS NUMEROS DEL 1 AL 8",
-            230,
-            650,
-            20,
-            TEXTO
-        );
-
-        DrawText(
-            "PUZZLE 8 - PROYECTO C++",
-            330,
-            685,
-            14,
-            NEON_ROSA
-        );
+        else if (pantalla == INSTRUCCIONES) {
+            dibujarInstrucciones();
+        }
+        else if (pantalla == JUEGO) {
+            dibujarJuego(nivel);
+        }
 
         EndDrawing();
     }
 
     CloseWindow();
-
     return 0;
 }
