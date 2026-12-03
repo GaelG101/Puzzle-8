@@ -166,3 +166,9 @@ g++ -std=c++17 tests/prueba_solucionador.cpp src/Tablero.cpp src/Solucionador.cp
 ## Repositorio
 
 https://github.com/GaelG101/Puzzle-8
+
+## Modos y puntuaciones
+
+En modo manual escribe un alias (hasta 16 letras ASCII, numeros o guion bajo), elige FACIL (10 movimientos de mezcla) o DIFICIL (30) y pulsa JUGAR. Las mezclas no garantizan una distancia optima igual al numero de movimientos de mezcla. Cada victoria otorga un minimo de 10 puntos: base 500 o 1000 respectivamente, menos 5 por movimiento y 20 por pista exitosa. R reinicia sin guardar una derrota. El ranking acumula victorias por alias exacto y muestra la fecha del ultimo registro. El archivo puntuaciones.txt se crea en el directorio de ejecucion. El modo inteligente no otorga puntos: edita inicio y meta, pulsa RESOLVER y recorre la ruta con las flechas o botones. El programa valida numeros y paridad. ESC vuelve al menu. Los movimientos manuales tienen un efecto sonoro generado en memoria.
+
+Reglas es una interfaz abstracta; Facil y Dificil implementan sus metodos virtuales. Ranking encapsula persistencia, utiliza map para acumular y vector para ordenar. A* utiliza priority_queue, vector de nodos y unordered_map de costos.

@@ -4,6 +4,11 @@
 #include <string>
 #include <vector>
 #include <array>
+#include "Reglas.h"
+#include "Ranking.h"
+#include <cstdlib>
+#include <ctime>
+#include <cmath>
 
 const int ANCHO = 900;
 const int ALTO = 720;
@@ -24,7 +29,8 @@ enum Pantalla {
     INSTRUCCIONES,
     JUEGO,
     MODO_INTELIGENTE,
-    CONFIGURAR_INTELIGENTE
+    CONFIGURAR_INTELIGENTE,
+    CONFIGURAR_MANUAL, RANKING
 };
 
 bool dibujarBoton(const char* texto, Rectangle rectangulo) {
@@ -72,7 +78,8 @@ void dibujarMenu() {
     dibujarBoton("MODO MANUAL", {300, 220, 300, 55});
     dibujarBoton("MODO INTELIGENTE", {300, 295, 300, 55});
     dibujarBoton("INSTRUCCIONES", {300, 370, 300, 55});
-    dibujarBoton("SALIR", {300, 445, 300, 55});
+    dibujarBoton("RANKING", {300, 445, 300, 55});
+    dibujarBoton("SALIR", {300, 510, 300, 50});
 
     DrawText("WELCOME TO THE MATRIX", 300, 570, 20, VERDE);
     DrawText("PUZZLE 8 - PROYECTO C++", 330, 665, 14, TEXTO);
@@ -367,6 +374,19 @@ void dibujarJuego(const Nivel& nivel) {
 int main() {
     InitWindow(ANCHO, ALTO, "PUZZLE 8 - MATRIX EDITION");
     SetTargetFPS(60);
+    SetExitKey(KEY_NULL);
+    std::srand(static_cast<unsigned>(std::time(nullptr)));
+    InitAudioDevice();
+    short muestras[2205];
+    for(int i=0;i<2205;i++) muestras[i]=static_cast<short>(6000*std::sin(6.2831853*660*i/22050)*(1.0-i/2205.0));
+    Wave onda={2205,22050,16,1,muestras};
+    Sound sonido{};
+    bool audio=IsAudioDeviceReady();
+    if(audio) sonido=LoadSoundFromWave(onda);
+    Facil facil; Dificil dificil; const Reglas* reglas=&facil;
+    Ranking ranking; std::string alias; int pistas=0; bool guardado=false;
+    std::string aviso; size_t pagina=0;
+
 
     Nivel nivel;
     Solucionador solucionador;
@@ -380,14 +400,14 @@ int main() {
 
     while (!WindowShouldClose()) {
         Vector2 mouse = GetMousePosition();
+        const Pantalla anterior = pantalla;
 
         // Controles del teclado
-        if (pantalla == MENU && IsKeyPressed(KEY_ENTER)) {
-            nivel.nuevaPartida(30);
-            pantalla = JUEGO;
+        if (anterior == MENU && IsKeyPressed(KEY_ENTER)) {
+            pantalla = CONFIGURAR_MANUAL;
         }
 
-        if (pantalla == MODO_INTELIGENTE) {
+        if (anterior == MODO_INTELIGENTE) {
             if (IsKeyPressed(KEY_RIGHT) && pasoInteligente + 1 < solucionInteligente.size())
                 pasoInteligente++;
             if (IsKeyPressed(KEY_LEFT) && pasoInteligente > 0)
@@ -395,21 +415,21 @@ int main() {
             if (IsKeyPressed(KEY_ESCAPE)) pantalla = MENU;
         }
 
-        if (pantalla == CONFIGURAR_INTELIGENTE && IsKeyPressed(KEY_ESCAPE)) {
+        if (anterior == CONFIGURAR_INTELIGENTE && IsKeyPressed(KEY_ESCAPE)) {
             pantalla = MENU;
         }
 
-        if (pantalla == INSTRUCCIONES && IsKeyPressed(KEY_ESCAPE)) {
+        if (anterior == INSTRUCCIONES && IsKeyPressed(KEY_ESCAPE)) {
             pantalla = MENU;
         }
 
-        if (pantalla == JUEGO) {
+        if (anterior == JUEGO) {
             if (IsKeyPressed(KEY_R)) {
-                nivel.nuevaPartida(30);
+                nivel.nuevaPartida(reglas->mezcla()); pistas=0; guardado=false; aviso.clear();
             }
 
             if (IsKeyPressed(KEY_H)) {
-                nivel.obtenerPista();
+                if (!nivel.estaResuelto() && nivel.obtenerPista()) pistas++;
             }
 
             if (IsKeyPressed(KEY_ESCAPE)) {
@@ -433,7 +453,7 @@ int main() {
                         };
 
                         if (CheckCollisionPointRec(mouse, rect)) {
-                            nivel.moverPieza(fila, columna);
+                            if(nivel.moverPieza(fila, columna) && audio) PlaySound(sonido);
                         }
                     }
                 }
@@ -442,11 +462,11 @@ int main() {
             // Botones de la pantalla de juego
             if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
                 if (CheckCollisionPointRec(mouse, {590, 230, 230, 55})) {
-                    nivel.nuevaPartida(30);
+                    nivel.nuevaPartida(reglas->mezcla()); pistas=0; guardado=false; aviso.clear();
                 }
 
                 if (CheckCollisionPointRec(mouse, {590, 305, 230, 55})) {
-                    nivel.obtenerPista();
+                    if (!nivel.estaResuelto() && nivel.obtenerPista()) pistas++;
                 }
 
                 if (CheckCollisionPointRec(mouse, {590, 495, 230, 45})) {
@@ -456,12 +476,11 @@ int main() {
         }
 
         // Botones del menú
-        if (pantalla == MENU &&
+        if (anterior == MENU &&
             IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
 
             if (CheckCollisionPointRec(mouse, {300, 220, 300, 55})) {
-                nivel.nuevaPartida(30);
-                pantalla = JUEGO;
+                pantalla = CONFIGURAR_MANUAL;
             }
 
             if (CheckCollisionPointRec(mouse, {300, 295, 300, 55})) {
@@ -482,13 +501,36 @@ int main() {
             }
 
             if (CheckCollisionPointRec(mouse, {300, 445, 300, 55})) {
-                CloseWindow();
-                return 0;
+                pantalla = RANKING; pagina=0;
             }
         }
 
+        if (anterior == MENU && IsMouseButtonPressed(MOUSE_BUTTON_LEFT) && CheckCollisionPointRec(mouse,{300,510,300,50})) break;
+        if (anterior == CONFIGURAR_MANUAL) {
+            int c; while((c=GetCharPressed())!=0) if(alias.size()<16 && ((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_')) alias+=char(c);
+            if(IsKeyPressed(KEY_BACKSPACE)&&!alias.empty()) alias.pop_back();
+            if(IsKeyPressed(KEY_ESCAPE)) pantalla=MENU;
+            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                if(CheckCollisionPointRec(mouse,{100,350,300,55})) reglas=&facil;
+                if(CheckCollisionPointRec(mouse,{500,350,300,55})) reglas=&dificil;
+                if(CheckCollisionPointRec(mouse,{300,480,300,55})&&!alias.empty()) { nivel.nuevaPartida(reglas->mezcla()); pistas=0; guardado=false; aviso.clear(); pantalla=JUEGO; }
+                if(CheckCollisionPointRec(mouse,{300,570,300,55})) pantalla=MENU;
+            }
+        }
+        if(anterior==JUEGO && nivel.estaResuelto() && !guardado) {
+            int puntos=reglas->puntos(nivel.obtenerMovimientos(),pistas);
+            guardado=true; aviso=ranking.guardar(alias,puntos)?"Puntos ganados: "+std::to_string(puntos):"Error al guardar puntuacion";
+        }
+        if(anterior==RANKING) {
+            if(IsKeyPressed(KEY_ESCAPE)) pantalla=MENU;
+            if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                if(CheckCollisionPointRec(mouse,{300,620,300,50})) pantalla=MENU;
+                if(CheckCollisionPointRec(mouse,{100,550,200,45})&&pagina>0) --pagina;
+                if(CheckCollisionPointRec(mouse,{600,550,200,45})&&(pagina+1)*8<ranking.leer().size()) ++pagina;
+            }
+        }
         // Edicion de los tableros inicial y meta del modo inteligente.
-        if (pantalla == CONFIGURAR_INTELIGENTE &&
+        if (anterior == CONFIGURAR_INTELIGENTE &&
             IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             bool cambio = false;
             int xBase = editarInicio ? 145 : 525;
@@ -516,9 +558,9 @@ int main() {
                     if (!inicio.esResoluble(meta)) {
                         mensajeConfiguracion = "Estos tableros no tienen solucion entre si.";
                     } else {
-                        solucionInteligente = solucionador.buscarCamino(inicio, meta, 50000);
+                        solucionInteligente = solucionador.buscarCamino(inicio, meta, 40);
                         pasoInteligente = 0;
-                        if (solucionInteligente.empty())
+                        if (solucionInteligente.empty() || !solucionInteligente.back().esIgual(meta))
                             mensajeConfiguracion = "No se encontro una solucion.";
                         else
                             pantalla = MODO_INTELIGENTE;
@@ -528,7 +570,7 @@ int main() {
         }
 
         // Controles para recorrer la solucion del modo inteligente.
-        if (pantalla == MODO_INTELIGENTE &&
+        if (anterior == MODO_INTELIGENTE &&
             IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
             if (CheckCollisionPointRec(mouse, {590, 350, 230, 48}) && pasoInteligente > 0)
                 pasoInteligente--;
@@ -540,7 +582,7 @@ int main() {
         }
 
         // Boton de volver desde instrucciones
-        if (pantalla == INSTRUCCIONES &&
+        if (anterior == INSTRUCCIONES &&
             IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
 
             if (CheckCollisionPointRec(mouse, {300, 555, 300, 55})) {
@@ -559,6 +601,24 @@ int main() {
         }
         else if (pantalla == JUEGO) {
             dibujarJuego(nivel);
+            DrawText((alias + (reglas==&facil?" | FACIL":" | DIFICIL")).c_str(),165,135,18,TEXTO);
+            DrawText(("Pistas: "+std::to_string(pistas)).c_str(),600,415,16,TEXTO);
+            DrawText(aviso.c_str(),165,605,20,VERDE);
+        }
+        else if (pantalla == CONFIGURAR_MANUAL) {
+            dibujarTitulo(); DrawText("ALIAS (letras, numeros o _)",220,180,24,VERDE);
+            DrawRectangleLines(220,230,460,55,VERDE); DrawText(alias.c_str(),235,245,25,TEXTO);
+            dibujarBoton("FACIL - 10 MEZCLAS",{100,350,300,55}); dibujarBoton("DIFICIL - 30 MEZCLAS",{500,350,300,55});
+            DrawText(reglas==&facil?"Nivel elegido: FACIL":"Nivel elegido: DIFICIL",300,430,20,VERDE);
+            dibujarBoton("JUGAR",{300,480,300,55}); dibujarBoton("MENU",{300,570,300,55});
+        }
+        else if (pantalla == RANKING) {
+            dibujarTitulo(); DrawText("RANKING ACUMULADO",280,145,28,VERDE);
+            DrawText("POS.   ALIAS",100,205,20,VERDE); DrawText("PUNTOS",470,205,20,VERDE); DrawText("ULTIMA FECHA",650,205,20,VERDE);
+            auto filas=ranking.leer();
+            for(size_t i=pagina*8;i<filas.size()&&i<(pagina+1)*8;i++) { int y=245+int(i%8)*35; DrawText(std::to_string(i+1).c_str(),100,y,20,TEXTO); DrawText(filas[i].alias.c_str(),170,y,20,TEXTO); DrawText(std::to_string(filas[i].puntos).c_str(),470,y,20,TEXTO); DrawText(filas[i].fecha.c_str(),650,y,20,TEXTO); }
+            if(filas.empty()) DrawText("Todavia no hay victorias registradas",200,300,22,TEXTO);
+            dibujarBoton("ANTERIOR",{100,550,200,45}); dibujarBoton("SIGUIENTE",{600,550,200,45}); dibujarBoton("MENU",{300,620,300,50});
         }
         else if (pantalla == CONFIGURAR_INTELIGENTE) {
             dibujarConfiguracionInteligente(tableroInicio, tableroMeta,
@@ -571,6 +631,7 @@ int main() {
         EndDrawing();
     }
 
+    if(audio) { UnloadSound(sonido); CloseAudioDevice(); }
     CloseWindow();
     return 0;
 }
