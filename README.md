@@ -19,6 +19,9 @@ Además, implementa el algoritmo de búsqueda **A*** con la heurística de dista
 - Detección de tableros imposibles.
 - Algoritmo A* con distancia Manhattan.
 - Detección de victoria.
+- Dos niveles de dificultad.
+- Modo inteligente con inicio y meta personalizados y solución paso a paso.
+- Ranking con puntuaciones acumulables y efectos de sonido.
 - Pruebas automatizadas.
 
 ## Tecnologías utilizadas
@@ -43,7 +46,9 @@ Puzzle-8/
 │   ├── Solucionador.h
 │   ├── Solucionador.cpp
 │   ├── Nivel.h
-│   └── Nivel.cpp
+│   ├── Nivel.cpp
+│   ├── Reglas.h
+│   └── Ranking.h
 │
 ├── tests/
 │   ├── prueba_tablero.cpp
@@ -51,18 +56,41 @@ Puzzle-8/
 │
 ├── CMakeLists.txt
 ├── .gitignore
+├── MANUAL.md
 └── README.md
 ```
 
-## Requisitos
+## Descarga e instalación rápida
+
+No necesitas instalar C++, Raylib, CMake ni Visual Studio Code para jugar con los ejecutables preparados.
+
+1. Entra a [GitHub Releases — Puzzle-8](https://github.com/GaelG101/Puzzle-8/releases/latest).
+2. En **Assets**, descarga el ZIP correspondiente a tu computadora (no el archivo Source code).
+3. Descomprime el ZIP completo en una carpeta de tu equipo.
+4. Abre el archivo indicado a continuación.
+
+| Sistema | ZIP | Archivo para jugar |
+|---|---|---|
+| Windows 10/11 de 64 bits (x64) | `Puzzle8-Windows.zip` | `puzzle8.exe` |
+| macOS Apple Silicon (M1, M2 y posteriores) | `Puzzle8-macOS-AppleSilicon.zip` | `Jugar.command` |
+
+Si macOS bloquea la apertura por tratarse de un desarrollador no identificado, intenta abrir el archivo y revisa Ajustes del Sistema > Privacidad y seguridad > Abrir igualmente, si aparece esa opción y confías en el origen. No desactives las protecciones del sistema.
+
+Conserva la carpeta extraída y el archivo `puntuaciones.txt` que genera el juego para mantener tu ranking local. No ejecutes el juego desde dentro del ZIP.
+
+Si el repositorio es privado, inicia sesión en GitHub con una cuenta que tenga acceso.
+
+La versión v1.0.2 se compiló y publicó correctamente mediante GitHub Actions. La ejecución de los ZIP en equipos de destino aún está pendiente de confirmación. No hay un ZIP para Mac Intel.
+
+## Requisitos para compilar desde el código fuente
 
 - Compilador compatible con C++17.
 - CMake 3.16 o superior.
 - Biblioteca Raylib instalada.
 
-## Instalación y ejecución
+## Compilación desde el código fuente (desarrolladores)
 
-No necesitas modificar el código para instalar el juego. Necesitas conexión a Internet para descargar las herramientas, un compilador C++17, CMake 3.16 o superior y Raylib. Ejecuta los comandos en orden y espera a que cada uno termine sin errores.
+Para compilar desde el código fuente necesitas conexión a Internet para descargar las herramientas, un compilador C++17, CMake 3.16 o superior y Raylib. Ejecuta los comandos en orden y espera a que cada uno termine sin errores.
 
 ### Opción A: macOS (Intel o Apple Silicon)
 
