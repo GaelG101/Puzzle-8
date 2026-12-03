@@ -3,6 +3,7 @@
 #include "Nivel.h"
 #include <string>
 #include <vector>
+#include <array>
 
 const int ANCHO = 900;
 const int ALTO = 720;
@@ -22,7 +23,8 @@ enum Pantalla {
     MENU,
     INSTRUCCIONES,
     JUEGO,
-    MODO_INTELIGENTE
+    MODO_INTELIGENTE,
+    CONFIGURAR_INTELIGENTE
 };
 
 bool dibujarBoton(const char* texto, Rectangle rectangulo) {
@@ -192,6 +194,62 @@ void dibujarTableroEstado(const Tablero& tablero) {
     }
 }
 
+
+// Dibuja un tablero editable para configurar el inicio o la meta.
+// Al hacer clic en una casilla, su valor avanza de 0 a 8.
+void dibujarTableroEditable(const std::array<int, 9>& valores, int xInicio, int yInicio) {
+    const int tam = 72;
+    for (int i = 0; i < 9; i++) {
+        int fila = i / 3;
+        int columna = i % 3;
+        int x = xInicio + columna * (tam + 8);
+        int y = yInicio + fila * (tam + 8);
+        Rectangle rect = {(float)x, (float)y, (float)tam, (float)tam};
+        int valor = valores[i];
+        DrawRectangleRounded(rect, 0.12f, 8, valor == 0 ? FONDO : CASILLA);
+        DrawRectangleRoundedLines(rect, 0.12f, 8, VERDE);
+        if (valor != 0) {
+            std::string numero = std::to_string(valor);
+            int ancho = MeasureText(numero.c_str(), 30);
+            DrawText(numero.c_str(), x + (tam - ancho) / 2, y + 18, 30, TEXTO);
+        } else {
+            DrawText("_", x + 27, y + 18, 30, TEXTO);
+        }
+    }
+}
+
+// Comprueba que los nueve valores sean distintos y estén entre 0 y 8.
+bool configuracionValida(const std::array<int, 9>& valores) {
+    bool vistos[9] = {false, false, false, false, false, false, false, false, false};
+    for (int valor : valores) {
+        if (valor < 0 || valor > 8 || vistos[valor]) return false;
+        vistos[valor] = true;
+    }
+    return true;
+}
+
+void dibujarConfiguracionInteligente(const std::array<int, 9>& inicio,
+                                     const std::array<int, 9>& meta,
+                                     bool editarInicio, const std::string& mensaje) {
+    dibujarTitulo();
+    DrawText("CONFIGURAR MODO INTELIGENTE", 190, 135, 25, VERDE);
+    DrawText("Haz clic en las casillas para cambiar su valor (0 = espacio vacio).",
+             95, 180, 17, TEXTO);
+    DrawText("TABLERO INICIAL", 175, 230, 20, VERDE);
+    DrawText("TABLERO META", 555, 230, 20, VERDE);
+    dibujarTableroEditable(inicio, 145, 270);
+    dibujarTableroEditable(meta, 525, 270);
+
+    DrawText(editarInicio ? "Editando: INICIO" : "Editando: META",
+             345, 520, 18, TEXTO);
+    DrawText("Selecciona que tablero quieres editar:", 275, 550, 16, TEXTO);
+    dibujarBoton("EDITAR INICIO", {120, 590, 190, 45});
+    dibujarBoton("EDITAR META", {355, 590, 190, 45});
+    dibujarBoton("RESOLVER", {590, 590, 170, 45});
+    dibujarBoton("MENU", {765, 590, 100, 45});
+    if (!mensaje.empty()) DrawText(mensaje.c_str(), 120, 655, 17, VERDE);
+}
+
 void dibujarModoInteligente(const std::vector<Tablero>& solucion,
                             size_t paso) {
     dibujarTitulo();
@@ -314,6 +372,10 @@ int main() {
     Solucionador solucionador;
     std::vector<Tablero> solucionInteligente;
     size_t pasoInteligente = 0;
+    std::array<int, 9> tableroInicio = {1, 2, 3, 4, 5, 6, 7, 8, 0};
+    std::array<int, 9> tableroMeta = {1, 2, 3, 4, 5, 6, 7, 8, 0};
+    bool editarInicio = true;
+    std::string mensajeConfiguracion;
     Pantalla pantalla = MENU;
 
     while (!WindowShouldClose()) {
@@ -331,6 +393,10 @@ int main() {
             if (IsKeyPressed(KEY_LEFT) && pasoInteligente > 0)
                 pasoInteligente--;
             if (IsKeyPressed(KEY_ESCAPE)) pantalla = MENU;
+        }
+
+        if (pantalla == CONFIGURAR_INTELIGENTE && IsKeyPressed(KEY_ESCAPE)) {
+            pantalla = MENU;
         }
 
         if (pantalla == INSTRUCCIONES && IsKeyPressed(KEY_ESCAPE)) {
@@ -399,13 +465,16 @@ int main() {
             }
 
             if (CheckCollisionPointRec(mouse, {300, 295, 300, 55})) {
-                nivel.nuevaPartida(12);
-                Tablero meta = Tablero::metaPorDefecto();
-                solucionInteligente = solucionador.buscarCamino(
-                    nivel.obtenerTablero(), meta, 40
-                );
-                pasoInteligente = 0;
-                pantalla = MODO_INTELIGENTE;
+                tableroInicio = {1, 2, 3, 4, 5, 6, 7, 8, 0};
+                tableroMeta = {1, 2, 3, 4, 5, 6, 7, 8, 0};
+                // Se parte de un tablero mezclado para que el usuario pueda editarlo.
+                Tablero temporal;
+                temporal.mezclar(12);
+                for (int i = 0; i < 9; i++)
+                    tableroInicio[i] = temporal.obtenerValor(i / 3, i % 3);
+                mensajeConfiguracion.clear();
+                editarInicio = true;
+                pantalla = CONFIGURAR_INTELIGENTE;
             }
 
             if (CheckCollisionPointRec(mouse, {300, 370, 300, 55})) {
@@ -415,6 +484,46 @@ int main() {
             if (CheckCollisionPointRec(mouse, {300, 445, 300, 55})) {
                 CloseWindow();
                 return 0;
+            }
+        }
+
+        // Edicion de los tableros inicial y meta del modo inteligente.
+        if (pantalla == CONFIGURAR_INTELIGENTE &&
+            IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+            bool cambio = false;
+            int xBase = editarInicio ? 145 : 525;
+            for (int i = 0; i < 9; i++) {
+                int fila = i / 3, columna = i % 3;
+                Rectangle celda = {(float)(xBase + columna * 80),
+                                   (float)(270 + fila * 80), 72, 72};
+                if (CheckCollisionPointRec(mouse, celda)) {
+                    std::array<int, 9>& valores = editarInicio ? tableroInicio : tableroMeta;
+                    valores[i] = (valores[i] + 1) % 9;
+                    mensajeConfiguracion = "Recuerda usar los valores 0 a 8 una sola vez.";
+                    cambio = true;
+                }
+            }
+            if (CheckCollisionPointRec(mouse, {120, 590, 190, 45})) editarInicio = true;
+            if (CheckCollisionPointRec(mouse, {355, 590, 190, 45})) editarInicio = false;
+            if (CheckCollisionPointRec(mouse, {765, 590, 100, 45})) pantalla = MENU;
+            if (CheckCollisionPointRec(mouse, {590, 590, 170, 45})) {
+                if (!configuracionValida(tableroInicio) ||
+                    !configuracionValida(tableroMeta)) {
+                    mensajeConfiguracion = "Error: cada tablero debe contener 0,1,2,3,4,5,6,7,8 una sola vez.";
+                } else {
+                    Tablero inicio(tableroInicio);
+                    Tablero meta(tableroMeta);
+                    if (!inicio.esResoluble(meta)) {
+                        mensajeConfiguracion = "Estos tableros no tienen solucion entre si.";
+                    } else {
+                        solucionInteligente = solucionador.buscarCamino(inicio, meta, 50000);
+                        pasoInteligente = 0;
+                        if (solucionInteligente.empty())
+                            mensajeConfiguracion = "No se encontro una solucion.";
+                        else
+                            pantalla = MODO_INTELIGENTE;
+                    }
+                }
             }
         }
 
@@ -450,6 +559,10 @@ int main() {
         }
         else if (pantalla == JUEGO) {
             dibujarJuego(nivel);
+        }
+        else if (pantalla == CONFIGURAR_INTELIGENTE) {
+            dibujarConfiguracionInteligente(tableroInicio, tableroMeta,
+                                            editarInicio, mensajeConfiguracion);
         }
         else if (pantalla == MODO_INTELIGENTE) {
             dibujarModoInteligente(solucionInteligente, pasoInteligente);
