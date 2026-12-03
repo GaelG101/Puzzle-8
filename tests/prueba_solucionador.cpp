@@ -3,55 +3,105 @@
 #include <iostream>
 #include <cstdlib>
 #include <ctime>
+#include <vector>
 
 int main() {
-    std::srand(std::time(nullptr));
+    std::srand(static_cast<unsigned int>(std::time(nullptr)));
 
     Solucionador solucionador;
     Tablero meta;
     int fallos = 0;
-    int maximoMovimientos = 0;
 
-    // 200 tableros mezclados al azar: A* debe llegar a la meta en cada uno
+    // Prueba 1: resolver un tablero que necesita dos movimientos.
+    Tablero sencillo({1, 2, 3, 4, 5, 6, 0, 7, 8});
+
+    std::vector<Tablero> camino =
+        solucionador.buscarCamino(sencillo, meta, 40);
+
+    if (!camino.empty() &&
+        camino.front().esIgual(sencillo) &&
+        camino.back().esIgual(meta) &&
+        camino.size() == 3) {
+        std::cout << "[OK] Encuentra el camino mas corto\n";
+    } else {
+        std::cout << "[ERROR] Encuentra el camino mas corto\n";
+        fallos++;
+    }
+
+    // Prueba 2: respetar el limite de movimientos.
+    camino = solucionador.buscarCamino(sencillo, meta, 1);
+
+    if (!camino.empty() && camino.size() <= 2) {
+        std::cout << "[OK] Respeta el limite de movimientos\n";
+    } else {
+        std::cout << "[ERROR] Respeta el limite de movimientos\n";
+        fallos++;
+    }
+
+    // Prueba 3: detectar un tablero imposible.
+    Tablero imposible({2, 1, 3, 4, 5, 6, 7, 8, 0});
+
+    camino = solucionador.buscarCamino(imposible, meta, 40);
+
+    if (camino.empty()) {
+        std::cout << "[OK] Detecta tableros imposibles\n";
+    } else {
+        std::cout << "[ERROR] Detecta tableros imposibles\n";
+        fallos++;
+    }
+
+    // Prueba 4: comprobar 200 tableros mezclados.
+    int fallosAleatorios = 0;
+
     for (int i = 0; i < 200; i++) {
-        Tablero t;
-        t.mezclar(40);
-        std::vector<Tablero> camino = solucionador.buscarCamino(t, meta, 40);
+        Tablero tablero;
+        tablero.mezclar(40);
 
-        // El camino debe empezar en t y terminar en la meta
-        if (camino.empty() || !camino.front().esIgual(t) || !camino.back().esIgual(meta)) {
-            fallos++;
+        camino = solucionador.buscarCamino(tablero, meta, 40);
+
+        if (camino.empty() ||
+            !camino.front().esIgual(tablero) ||
+            !camino.back().esIgual(meta)) {
+            fallosAleatorios++;
             continue;
         }
 
-        // Cada paso debe ser un movimiento legal del anterior
+        // Comprobar que cada movimiento sea legal.
         for (size_t k = 1; k < camino.size(); k++) {
-            bool legal = false;
-            std::vector<Tablero> sucesores = camino[k - 1].generarSucesores();
+            std::vector<Tablero> sucesores =
+                camino[k - 1].generarSucesores();
 
-            for (size_t s = 0; s < sucesores.size(); s++) {
-                if (sucesores[s].esIgual(camino[k])) {
-                    legal = true;
+            bool movimientoLegal = false;
+
+            for (const Tablero& sucesor : sucesores) {
+                if (sucesor.esIgual(camino[k])) {
+                    movimientoLegal = true;
+                    break;
                 }
             }
 
-            if (!legal) {
-                fallos++;
+            if (!movimientoLegal) {
+                fallosAleatorios++;
+                break;
             }
-        }
-
-        if ((int)camino.size() - 1 > maximoMovimientos) {
-            maximoMovimientos = (int)camino.size() - 1;
         }
     }
 
-    // Un tablero imposible debe devolver un camino vacío
-    Tablero imposible({2, 1, 3, 4, 5, 6, 7, 8, 0});
-    bool imposibleBien = solucionador.buscarCamino(imposible, meta, 40).empty();
+    if (fallosAleatorios == 0) {
+        std::cout << "[OK] Resuelve 200 tableros aleatorios\n";
+    } else {
+        std::cout << "[ERROR] Fallos en tableros aleatorios: "
+                  << fallosAleatorios << "\n";
+        fallos++;
+    }
 
-    std::cout << "A* fallos (esperado 0): " << fallos << "\n";
-    std::cout << "Maximo de movimientos usados: " << maximoMovimientos << "\n";
-    std::cout << "Tablero imposible detectado (esperado 1): " << imposibleBien << "\n";
+    std::cout << "\nFallos totales: " << fallos << "\n";
 
-    return 0;
+    if (fallos == 0) {
+        std::cout << "TODAS LAS PRUEBAS PASARON\n";
+        return 0;
+    }
+
+    std::cout << "HAY PRUEBAS FALLIDAS\n";
+    return 1;
 }
